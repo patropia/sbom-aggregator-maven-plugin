@@ -51,6 +51,14 @@ import java.util.stream.Collectors;
 @Mojo(name = "diff-sboms", defaultPhase = LifecyclePhase.VERIFY, threadSafe = true)
 public class DiffSbomMojo extends AbstractMojo {
 
+    /**
+     * Creates the mojo. Maven instantiates it through this constructor and then
+     * injects the configured parameters.
+     */
+    public DiffSbomMojo() {
+        // parameters are injected by Maven
+    }
+
     static final String JSON_REPORT = "sbom-diff.json";
     static final String MARKDOWN_REPORT = "sbom-diff.md";
     private static final Set<String> SUPPORTED_FORMATS = new LinkedHashSet<>(Arrays.asList("json", "markdown"));

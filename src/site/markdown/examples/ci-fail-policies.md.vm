@@ -1,0 +1,50 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# Failure policies for CI
+
+In a CI pipeline you usually want the build to fail when the SBOM is incomplete or invalid. This example
+corresponds to the `fail-on-missing-test` and `invalid-sbom-test` integration tests.
+
+$h2 Configuration
+
+```xml
+<plugin>
+    <groupId>nl.patropia.maven.plugin</groupId>
+    <artifactId>sbom-aggregator-maven-plugin</artifactId>
+    <version>${project.version}</version>
+    <executions>
+        <execution>
+            <goals>
+                <goal>aggregate-sboms</goal>
+            </goals>
+            <configuration>
+                <!-- fail when a dependency does not publish an SBOM (default: false, only a warning) -->
+                <failOnMissingSbom>true</failOnMissingSbom>
+                <!-- fail when an input SBOM cannot be parsed or validated (default: true) -->
+                <failOnInvalidSbom>true</failOnInvalidSbom>
+                <!-- validate the aggregated SBOM against the CycloneDX schema (default: true) -->
+                <validateOutput>true</validateOutput>
+                <!-- refuse SBOM files larger than this (default: 50MB) -->
+                <maxSbomSize>20MB</maxSbomSize>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+$h2 Command line
+
+Keep the POM lenient for local builds and make only the CI build strict:
+
+```shell
+mvn verify -DsbomAggregator.failOnMissingSbom=true -DsbomAggregator.maxSbomSize=20MB
+```
+
+$h2 Notes
+
+* With `failOnMissingSbom=false`, a dependency without an SBOM is logged as a warning and added as a placeholder
+  component.
+* `maxSbomSize` protects the build against unexpectedly large files. It applies to `aggregate-sboms` and
+  `diff-sboms`.
+* To fail on new vulnerabilities compared with the previous release, see
+  [Diffing SBOMs between versions](diff-between-versions.html).

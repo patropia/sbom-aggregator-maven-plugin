@@ -1,0 +1,107 @@
+name: Docs
+
+# Publishes the Maven site (goal reference, examples, API docs) to GitHub Pages for a released
+# version. Snapshots are not published: the site is built from the release tag, so the pages
+# always describe a version that exists on Maven Central.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  # Manual runs republish the docs of an existing release; they never publish a branch/snapshot.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to (re)publish, e.g. v1.5.0'
+        required: true
+        type: string
+
+# Only one Pages deployment at a time; do not cancel a running deployment.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+
+    # pages: read lets actions/configure-pages look up the Pages site; the deploy job holds pages: write.
+    permissions:
+      contents: read
+      pages: read
+
+    steps:
+      # Resolve the release tag: the pushed tag, or the 'tag' input of a manual run. The value is
+      # passed through env only (never ${{ }} inside run:) to avoid script injection.
+      - name: Resolve release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then TAG="$INPUT_TAG"; else TAG="$REF_NAME"; fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$TAG' is not a release tag (expected vX.Y.Z); only released versions are published."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+
+      # Same JDK as the release build; maven.compiler.release=11 keeps the bytecode Java 11.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+
+      # The site must show the released version, not 1.x.y-SNAPSHOT.
+      - name: Set version from tag
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: mvn -B -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      # -DskipTests: the release workflow already ran the tests; this job only renders the site.
+      - name: Build site
+        run: mvn -B -ntp -DskipTests -Djacoco.skip=true site
+
+      # Never publish a site without the API documentation: that is the main reason these pages exist.
+      - name: Verify the site contains the API documentation
+        run: |
+          test -f target/site/apidocs/index.html
+          test -f target/site/plugin-info.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/site
+
+  deploy:
+    name: Deploy site
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

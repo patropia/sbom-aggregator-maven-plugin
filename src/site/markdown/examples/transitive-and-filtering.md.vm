@@ -1,0 +1,53 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# Transitive dependencies and filtering
+
+By default only direct dependencies are aggregated. This example also collects the SBOMs of transitive
+dependencies, limits them to the runtime scopes and excludes one group. It corresponds to the `transitive-test`
+integration test.
+
+$h2 Configuration
+
+```xml
+<plugin>
+    <groupId>nl.patropia.maven.plugin</groupId>
+    <artifactId>sbom-aggregator-maven-plugin</artifactId>
+    <version>${project.version}</version>
+    <executions>
+        <execution>
+            <phase>verify</phase>
+            <goals>
+                <goal>aggregate-sboms</goal>
+            </goals>
+        </execution>
+    </executions>
+    <configuration>
+        <projectSbom>${d}{project.basedir}/src/sbom/base-bom.json</projectSbom>
+        <includeTransitive>true</includeTransitive>
+        <includeScopes>
+            <includeScope>compile</includeScope>
+            <includeScope>runtime</includeScope>
+        </includeScopes>
+        <excludes>
+            <exclude>com.example.internal:*</exclude>
+        </excludes>
+    </configuration>
+</plugin>
+```
+
+$h2 Command line
+
+```shell
+mvn verify -DsbomAggregator.includeTransitive=true \
+    -DsbomAggregator.includeScopes=compile,runtime \
+    -DsbomAggregator.excludes=com.example.internal:*
+```
+
+$h2 Notes
+
+* `excludes` uses the pattern `groupId:artifactId`; `*` is a wildcard.
+* `includeScopes` defaults to `compile,runtime`.
+* The dependency hierarchy is kept: each transitive dependency appears below the dependency that brought it in.
+* Use `dependencyClassifiers` and `dependencyExtensions` (`sbomAggregator.dependencyClassifiers`,
+  `sbomAggregator.dependencyExtensions`) when your dependencies publish their SBOMs with a non-default classifier
+  or extension.

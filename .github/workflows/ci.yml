@@ -56,3 +56,23 @@ jobs:
           name: coverage-reports-java-${{ matrix.java }}
           path: target/site/jacoco/
           retention-days: 30
+
+      # The documentation site (goal reference, examples, API docs) is part of the deliverable, so it is built here
+      # as well: a broken site page, an unresolvable menu link or a Javadoc warning then fails the pull request
+      # instead of only the release. One JDK is enough; the pages do not depend on the Java version.
+      - name: Build documentation site
+        if: matrix.java == '17'
+        run: mvn -B -ntp -DskipTests -Djacoco.skip=true site
+
+      # Guard the artefact the docs workflow publishes: the API documentation must be on the site.
+      - name: Verify API documentation was generated
+        if: matrix.java == '17'
+        run: test -f target/site/apidocs/index.html
+
+      - name: Upload Documentation Site
+        if: matrix.java == '17'
+        uses: actions/upload-artifact@v7
+        with:
+          name: documentation-site
+          path: target/site
+          retention-days: 30

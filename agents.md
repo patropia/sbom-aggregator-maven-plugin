@@ -108,6 +108,15 @@ Running tests
 - Unit tests: mvn test
 - Integration tests (invoker): mvn clean verify -Prun-its
 
+Documentation site and Javadoc
+
+- Site sources live in src/site: site.xml (menu), markdown/index.md, markdown/usage.md.vm and markdown/examples/*.md.vm. The goal pages (plugin-info.html, <goal>-mojo.html) are generated from the mojo Javadoc and @Parameter annotations. SiteDocumentationTest keeps the site pages consistent with the code (goal and parameter names).
+- Build the site with: mvn site (output in target/site, API docs in target/site/apidocs).
+- maven-javadoc-plugin runs with doclint=all and failOnWarnings=true: any public or protected class, constructor, method or field without a complete comment (description, @param, @return, @throws) fails mvn package. Mojos need an explicit documented no-arg constructor.
+- The generated HelpMojo package (nl.patropia.maven.plugin.sbom_aggregator_maven_plugin) is excluded from the API docs via excludePackageNames.
+- JDK 21 javadoc is stricter than 17 and 11 (e.g. default constructors, comments with only @return). Check Javadoc on JDK 21: mvn clean package -DskipTests.
+- Publishing: .github/workflows/docs.yml deploys target/site to GitHub Pages on v*.*.* tags; manual runs require a vX.Y.Z tag input and build from that tag. CI (ci.yml, JDK 17 leg) builds the site on every PR. ReleaseHygieneTest.docsWorkflowPublishesTheSiteToGitHubPages guards both workflows.
+
 Developer notes
 
 - Output files are written under ${project.build.directory} by default. The plugin will attach the aggregated SBOM as an artifact with classifier outputClassifier and extension outputExtension unless attach=false.

@@ -1,0 +1,43 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# Merging scanner SBOMs
+
+Container images and file systems often contain components that Maven does not know about. SBOMs produced by
+scanners such as Syft or Trivy can be merged into the aggregated SBOM. This example corresponds to the
+`scan-merge-test` integration test.
+
+$h2 Configuration
+
+```xml
+<plugin>
+    <groupId>nl.patropia.maven.plugin</groupId>
+    <artifactId>sbom-aggregator-maven-plugin</artifactId>
+    <version>${project.version}</version>
+    <executions>
+        <execution>
+            <phase>verify</phase>
+            <goals>
+                <goal>aggregate-sboms</goal>
+            </goals>
+            <configuration>
+                <projectSbom>${d}{project.basedir}/src/sbom/base-bom.json</projectSbom>
+                <scanSboms>
+                    <scanSbom>${d}{project.basedir}/src/sbom/image-scan.json</scanSbom>
+                </scanSboms>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+$h2 Command line
+
+```shell
+syft my-image:latest -o cyclonedx-json=target/image-scan.json
+mvn verify -DsbomAggregator.scanSboms=target/image-scan.json
+```
+
+$h2 Notes
+
+* Scanner SBOMs can be CycloneDX JSON or XML.
+* Vulnerabilities from the scanner SBOMs are kept unless `sbomAggregator.includeVulnerabilities` is `false`.

@@ -1,0 +1,49 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# Reproducible builds
+
+For a reproducible build, two builds of the same sources must produce byte-identical SBOMs. The plugin uses the
+`outputTimestamp` as the SBOM timestamp and derives a name-based (UUID v3) serial number from the project
+coordinates, spec version, timestamp and merged component refs. This example corresponds to the `reproducible-test`
+integration test.
+
+$h2 Configuration
+
+By default `outputTimestamp` uses `${d}{project.build.outputTimestamp}`, the property that the standard Maven plugins
+already use for reproducible builds. Setting that property is usually enough:
+
+```xml
+<properties>
+    <project.build.outputTimestamp>2024-01-01T00:00:00Z</project.build.outputTimestamp>
+</properties>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>nl.patropia.maven.plugin</groupId>
+            <artifactId>sbom-aggregator-maven-plugin</artifactId>
+            <version>${project.version}</version>
+            <executions>
+                <execution>
+                    <goals>
+                        <goal>aggregate-sboms</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+
+To use a different timestamp only for the SBOM, set `<outputTimestamp>` in the plugin configuration.
+
+$h2 Command line
+
+```shell
+mvn verify -DsbomAggregator.outputTimestamp=2024-01-01T00:00:00Z
+```
+
+$h2 Checking
+
+Build twice and compare the files, for example with `sha256sum target/aggregated-bom.json`. The integration test
+does the same with two executions that use a different `outputName`.

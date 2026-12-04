@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<site xmlns="http://maven.apache.org/SITE/2.0.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://maven.apache.org/SITE/2.0.0 https://maven.apache.org/xsd/site-2.0.0.xsd">
+
+    <skin>
+        <groupId>org.apache.maven.skins</groupId>
+        <artifactId>maven-fluido-skin</artifactId>
+        <version>2.1.0</version>
+    </skin>
+
+    <custom>
+        <fluidoSkin>
+            <gitHub>
+                <projectId>patropia/sbom-aggregator-maven-plugin</projectId>
+                <ribbonOrientation>right</ribbonOrientation>
+                <ribbonColor>gray</ribbonColor>
+            </gitHub>
+        </fluidoSkin>
+    </custom>
+
+    <body>
+        <breadcrumbs>
+            <item name="GitHub" href="https://github.com/patropia/sbom-aggregator-maven-plugin"/>
+        </breadcrumbs>
+
+        <menu name="Overview">
+            <item name="Introduction" href="index.html"/>
+            <item name="Usage" href="usage.html"/>
+            <item name="Goals" href="plugin-info.html"/>
+            <item name="API documentation" href="apidocs/index.html"/>
+        </menu>
+
+        <menu name="Examples">
+            <item name="Basic aggregation" href="examples/basic-aggregation.html"/>
+            <item name="Transitive dependencies and filtering" href="examples/transitive-and-filtering.html"/>
+            <item name="Merging scanner SBOMs" href="examples/scanner-sbom-merge.html"/>
+            <item name="SPDX output" href="examples/spdx-output.html"/>
+            <item name="Diffing SBOMs between versions" href="examples/diff-between-versions.html"/>
+            <item name="Reproducible builds" href="examples/reproducible-builds.html"/>
+            <item name="Failure policies for CI" href="examples/ci-fail-policies.html"/>
+            <item name="Multi-module projects" href="examples/multi-module.html"/>
+        </menu>
+
+        <menu ref="reports"/>
+    </body>
+</site>

@@ -35,6 +35,13 @@ This guide explains how to deploy the SBOM Aggregator Maven Plugin to Maven Cent
    - `GPG_PRIVATE_KEY`: ASCII-armored GPG private key
    - `GPG_PASSPHRASE`: Passphrase for your GPG key
 
+4. **GitHub Pages (one-time, for the documentation site)**
+
+   The `Docs` workflow (`.github/workflows/docs.yml`) publishes the Maven site (goal reference,
+   examples and API documentation) to https://patropia.github.io/sbom-aggregator-maven-plugin/.
+   A repository admin must enable this once: Settings → Pages → Build and deployment →
+   Source: **GitHub Actions**. Until then the deploy job of the `Docs` workflow fails.
+
 ## Release Process
 
 ### 1. Prepare the Release
@@ -68,6 +75,18 @@ The GitHub Actions workflow will automatically:
 4. Automatically release to Maven Central
 5. Create a GitHub release with release notes
 
+In parallel, the `Docs` workflow builds the Maven site for the same tag (with the release
+version, not the SNAPSHOT) and publishes it to GitHub Pages. The API documentation also
+appears on [javadoc.io](https://javadoc.io/doc/nl.patropia.maven.plugin/sbom-aggregator-maven-plugin)
+once the javadoc jar has synced to Maven Central.
+
+#### Republishing the documentation
+
+To republish the site of an existing release (for example after a failed Pages deploy), run the
+`Docs` workflow by hand (Actions → Docs → Run workflow) and enter the release tag, e.g. `v1.5.0`.
+The workflow only accepts tags of the form `vX.Y.Z` and always builds from that tag, so a manual
+run can never publish snapshot documentation.
+
 ### 4. Verify Deployment
 
 After the workflow completes:
@@ -77,6 +96,9 @@ After the workflow completes:
 
 2. Verify the GitHub release:
    - https://github.com/patropia/sbom-aggregator-maven-plugin/releases
+
+3. Verify the documentation site shows the new version:
+   - https://patropia.github.io/sbom-aggregator-maven-plugin/
 
 ## Manual Deployment (Alternative)
 

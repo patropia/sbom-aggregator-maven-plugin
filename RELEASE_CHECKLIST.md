@@ -14,6 +14,9 @@ Use this checklist when preparing a new release of the SBOM Aggregator Maven Plu
 - [ ] README.md examples reference the correct version
 - [ ] `.github/ISSUE_TEMPLATE/bug_report.md` examples reference the correct version
 - [ ] All documentation is up to date
+- [ ] Documentation site builds locally: `mvn site` (check `target/site/apidocs/index.html` and the example pages)
+- [ ] Javadoc is clean on JDK 21 (the strictest doclint): `mvn clean package -DskipTests` on JDK 21
+- [ ] GitHub Pages source is set to **GitHub Actions** (Settings → Pages; one-time setup)
 
 ## Release Preparation
 
@@ -34,6 +37,7 @@ Use this checklist when preparing a new release of the SBOM Aggregator Maven Plu
 - [ ] Verify workflow completes successfully (build, test, sign, deploy)
 - [ ] Wait for artifact to sync to Maven Central (typically 10-30 minutes)
 - [ ] Verify artifact is available at: https://central.sonatype.com/artifact/nl.patropia.maven.plugin/sbom-aggregator-maven-plugin
+- [ ] Verify the `Docs` workflow for the tag is green (it publishes the site to GitHub Pages)
 
 ## Post-Release
 
@@ -71,6 +75,8 @@ After release, verify the following:
 - [ ] GPG signatures are present (.asc files)
 - [ ] GitHub Release is created with proper notes
 - [ ] README badges show correct version
+- [ ] Documentation site shows version X.Y.Z: https://patropia.github.io/sbom-aggregator-maven-plugin/
+- [ ] API docs are reachable: https://patropia.github.io/sbom-aggregator-maven-plugin/apidocs/index.html and on javadoc.io
 
 ## Troubleshooting
 

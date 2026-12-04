@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Documentation site (`mvn site`) with a goal reference for every goal and parameter, a usage page and examples:
+  basic aggregation, multi-module builds, transitive resolution and filtering, merging scanner SBOMs, SPDX output,
+  diffing SBOMs between versions, CI fail policies and reproducible builds.
+- Full API documentation (Javadoc) in the site, published together with the site to GitHub Pages
+  (https://patropia.github.io/sbom-aggregator-maven-plugin/) by the new `Docs` workflow for every release tag; manual
+  runs republish an existing release tag only. The README links the site and javadoc.io.
+- CI builds the documentation site on JDK 17 and uploads it as an artifact, so broken site pages or Javadoc fail the PR.
+
+### Changed
+
+- Javadoc is checked strictly (`doclint=all`, warnings fail the build); all public and protected API is documented and
+  the generated `HelpMojo` is left out of the API documentation.
+
 ## [1.5.0] - 2026-11-25
 
 ### Added

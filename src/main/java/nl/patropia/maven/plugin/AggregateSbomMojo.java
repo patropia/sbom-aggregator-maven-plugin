@@ -74,6 +74,14 @@ import java.util.Objects;
 )
 public class AggregateSbomMojo extends AbstractMojo {
 
+    /**
+     * Creates the mojo. Maven instantiates it through this constructor and then
+     * injects the configured parameters.
+     */
+    public AggregateSbomMojo() {
+        // parameters are injected by Maven
+    }
+
     /** Classifier of the attached SPDX document. */
     static final String SPDX_CLASSIFIER = "spdx";
 
