@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-04
+
 ### Added
 
 - Documentation site (`mvn site`) with a goal reference for every goal and parameter, a usage page and examples:
@@ -26,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Javadoc is checked strictly (`doclint=all`, warnings fail the build); all public and protected API is documented and
   the generated `HelpMojo` is left out of the API documentation.
+- Bumped `jackson-databind` to 2.23.0.
 
 ## [1.5.0] - 2026-11-25
 
@@ -313,7 +316,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Uses Eclipse Aether for artifact resolution
 - Powered by CycloneDX Core Java library for SBOM parsing and generation
 
-[Unreleased]: https://github.com/patropia/sbom-aggregator-maven-plugin/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/patropia/sbom-aggregator-maven-plugin/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/patropia/sbom-aggregator-maven-plugin/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/patropia/sbom-aggregator-maven-plugin/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/patropia/sbom-aggregator-maven-plugin/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/patropia/sbom-aggregator-maven-plugin/compare/v1.2.0...v1.3.0
