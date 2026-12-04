@@ -1,0 +1,47 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# Basic aggregation
+
+This example merges the SBOMs that the direct dependencies of an application publish into one aggregated SBOM. It
+corresponds to the `simple-integration-test` integration test.
+
+$h2 Configuration
+
+Generate the SBOM of the project itself first, for example with the `cyclonedx-maven-plugin`, then aggregate:
+
+```xml
+<plugin>
+    <groupId>nl.patropia.maven.plugin</groupId>
+    <artifactId>sbom-aggregator-maven-plugin</artifactId>
+    <version>${project.version}</version>
+    <executions>
+        <execution>
+            <phase>verify</phase>
+            <goals>
+                <goal>aggregate-sboms</goal>
+            </goals>
+            <configuration>
+                <projectSbom>${d}{project.build.directory}/bom.json</projectSbom>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+$h2 Running
+
+```shell
+mvn verify
+```
+
+The plugin resolves the `cyclonedx` JSON (or XML) SBOM of every direct dependency, merges them in memory and
+writes `target/aggregated-bom.json`. Dependencies without an SBOM are logged as a warning and added as placeholder
+components, so the result has no blind spots.
+
+$h2 Common variations
+
+* Write XML instead of JSON: `-DsbomAggregator.outputExtension=xml`.
+* Write an older CycloneDX spec version for older tools: `-DsbomAggregator.specVersion=1.5`.
+* Change the file name: `-DsbomAggregator.outputName=my-app-bom`.
+* Do not attach the SBOM to the build: `-DsbomAggregator.attach=false`.
+* Skip the plugin once: `-DsbomAggregator.skip=true`.

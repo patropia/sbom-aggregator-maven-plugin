@@ -1,0 +1,60 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# Multi-module projects
+
+In a multi-module build, declare the plugin version once in the parent and run the goal only in the module that
+produces the deliverable, for example the application or distribution module. Its dependencies, including the
+other modules of the build, are then aggregated. This example is based on the `multi-dependency-test` and
+`multi-classifier-test` integration tests.
+
+$h2 Parent POM
+
+```xml
+<build>
+    <pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>nl.patropia.maven.plugin</groupId>
+                <artifactId>sbom-aggregator-maven-plugin</artifactId>
+                <version>${project.version}</version>
+                <configuration>
+                    <includeTransitive>true</includeTransitive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </pluginManagement>
+</build>
+```
+
+$h2 Application module
+
+```xml
+<build>
+    <plugins>
+        <plugin>
+            <groupId>nl.patropia.maven.plugin</groupId>
+            <artifactId>sbom-aggregator-maven-plugin</artifactId>
+            <executions>
+                <execution>
+                    <goals>
+                        <goal>aggregate-sboms</goal>
+                    </goals>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+
+$h2 Running
+
+```shell
+mvn verify
+```
+
+Library modules should publish their own SBOM (for example with the `cyclonedx-maven-plugin`) so the application
+module can find it. Run only the application module and the modules it needs with
+`mvn verify -pl app -am`.
+
+If some modules publish their SBOM under another classifier or extension, list them with
+`sbomAggregator.dependencyClassifiers` and `sbomAggregator.dependencyExtensions`.
