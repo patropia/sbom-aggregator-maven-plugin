@@ -21,7 +21,7 @@ A Maven plugin designed for Software Composition Analysis (SCA) in large multi-r
 ## Prerequisites
 
 * **Java:** 11 or higher
-* **Maven:** 3.9.x or higher
+* **Maven:** 3.9.x recommended (minimum 3.6.3)
 
 ---
 

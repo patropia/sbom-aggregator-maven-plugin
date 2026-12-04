@@ -211,12 +211,21 @@ public final class SbomMerger {
         /**
          * Creates a missing dependency without provenance information: it is treated as not direct and has no
          * trail, so its placeholder is wired to the root only when nothing else reaches it.
+         *
+         * @param groupId    the dependency's groupId
+         * @param artifactId the dependency's artifactId
+         * @param version    the dependency's version
          */
         public MissingDependency(String groupId, String artifactId, String version) {
             this(groupId, artifactId, version, false, null);
         }
 
         /**
+         * Creates a missing dependency with provenance information.
+         *
+         * @param groupId    the dependency's groupId
+         * @param artifactId the dependency's artifactId
+         * @param version    the dependency's version
          * @param direct {@code true} when the project declares this dependency itself; its placeholder is then
          *               always a direct child of the root, even when an upstream SBOM also lists it
          * @param trail  the Maven dependency trail from the project to this artifact (as {@code Artifact.getId()}
@@ -232,47 +241,94 @@ public final class SbomMerger {
                     : Collections.unmodifiableList(new ArrayList<>(trail));
         }
 
-        /** @return whether the project declares this dependency directly. */
+        /**
+         * Tells whether the project declares this dependency directly.
+         *
+         * @return whether the project declares this dependency directly.
+         */
         public boolean isDirect() {
             return direct;
         }
 
-        /** @return the immutable dependency trail (project first, artifact last); empty when unknown. */
+        /**
+         * Returns the immutable dependency trail (project first, artifact last); empty when unknown.
+         *
+         * @return the immutable dependency trail (project first, artifact last); empty when unknown.
+         */
         public List<String> getTrail() {
             return trail;
         }
 
+        /**
+         * Returns the dependency's groupId.
+         *
+         * @return the dependency's groupId.
+         */
         public String groupId() {
             return groupId;
         }
 
+        /**
+         * Returns the dependency's artifactId.
+         *
+         * @return the dependency's artifactId.
+         */
         public String artifactId() {
             return artifactId;
         }
 
+        /**
+         * Returns the dependency's version.
+         *
+         * @return the dependency's version.
+         */
         public String version() {
             return version;
         }
 
+        /**
+         * Returns the dependency's groupId (bean-style alias of {@link #groupId()}).
+         *
+         * @return the dependency's groupId (bean-style alias of {@link #groupId()}).
+         */
         public String getGroupId() {
             return groupId;
         }
 
+        /**
+         * Returns the dependency's artifactId (bean-style alias of {@link #artifactId()}).
+         *
+         * @return the dependency's artifactId (bean-style alias of {@link #artifactId()}).
+         */
         public String getArtifactId() {
             return artifactId;
         }
 
+        /**
+         * Returns the dependency's version (bean-style alias of {@link #version()}).
+         *
+         * @return the dependency's version (bean-style alias of {@link #version()}).
+         */
         public String getVersion() {
             return version;
         }
 
-        /** @return the Maven coordinates as {@code groupId:artifactId:version}. */
+        /**
+         * Returns the Maven coordinates as {@code groupId:artifactId:version}.
+         *
+         * @return the Maven coordinates as {@code groupId:artifactId:version}.
+         */
         @Override
         public String toString() {
             return groupId + ":" + artifactId + ":" + version;
         }
 
-        /** Parses {@code groupId:artifactId:version}; returns {@code null} when malformed. */
+        /**
+         * Parses {@code groupId:artifactId:version}.
+         *
+         * @param coordinates Maven coordinates as {@code groupId:artifactId:version}; may be {@code null}
+         * @return the parsed dependency, or {@code null} when {@code coordinates} is {@code null} or malformed
+         */
         public static MissingDependency parse(String coordinates) {
             if (coordinates == null) {
                 return null;
@@ -296,6 +352,8 @@ public final class SbomMerger {
      *                      ({@code 1.3})
      * @param parsedBoms    upstream and project BOMs; may be {@code null}
      * @param missingDeps   dependencies without an attached SBOM; may be {@code null}
+     * @param outputTimestamp fixed timestamp for reproducible output; {@code null} means the current time and a
+     *                      random serial number
      * @return an aggregated BOM whose metadata component is the project
      */
     public static Bom merge(String rootGroupId,
@@ -322,6 +380,18 @@ public final class SbomMerger {
      * it no longer describes anything in the aggregated BOM. The output is sorted by id, then source
      * name, and each {@code affects} list by ref.
      *
+     * @param rootGroupId    groupId of the project being built
+     * @param rootArtifactId artifactId of the project being built
+     * @param rootVersion    version of the project being built
+     * @param specVersion    targeted CycloneDX spec version, e.g. {@code 1.5}; when {@code null}, blank or
+     *                      unparsable the most conservative supported version ({@code 1.3}) is assumed
+     * @param parsedBoms     upstream and project BOMs; may be {@code null}
+     * @param missingDeps    dependencies without an attached SBOM; may be {@code null}
+     * @param outputTimestamp fixed timestamp for reproducible output; {@code null} means the current time and a
+     *                      random serial number
+     * @param includeVulnerabilities whether to merge the {@code vulnerabilities} sections of the inputs (spec 1.4
+     *                      or newer only)
+     * @return an aggregated BOM whose metadata component is the project
      * @see #merge(String, String, String, String, List, List, Instant)
      */
     public static Bom merge(String rootGroupId,
@@ -346,7 +416,19 @@ public final class SbomMerger {
      * Inputs in {@code parsedBoms} keep the heuristic: they are authoritative when they are the project's own
      * SBOM or their {@code metadata.component} has a {@code pkg:maven} purl.
      *
+     * @param rootGroupId    groupId of the project being built
+     * @param rootArtifactId artifactId of the project being built
+     * @param rootVersion    version of the project being built
+     * @param specVersion    targeted CycloneDX spec version, e.g. {@code 1.5}; when {@code null}, blank or
+     *                      unparsable the most conservative supported version ({@code 1.3}) is assumed
+     * @param parsedBoms     upstream and project BOMs; may be {@code null}
      * @param scanBoms BOMs produced by scanners; may be {@code null}
+     * @param missingDeps    dependencies without an attached SBOM; may be {@code null}
+     * @param outputTimestamp fixed timestamp for reproducible output; {@code null} means the current time and a
+     *                      random serial number
+     * @param includeVulnerabilities whether to merge the {@code vulnerabilities} sections of the inputs (spec 1.4
+     *                      or newer only)
+     * @return an aggregated BOM whose metadata component is the project
      * @see #merge(String, String, String, String, List, List, Instant, boolean)
      */
     public static Bom merge(String rootGroupId,
@@ -379,8 +461,22 @@ public final class SbomMerger {
      * {@code dependsOn} of the components it describes (it is a Maven SBOM). An owner that does not resolve to a
      * component of the merged BOM is ignored. A usable {@code metadata.component} always takes precedence.</p>
      *
+     * @param rootGroupId    groupId of the project being built
+     * @param rootArtifactId artifactId of the project being built
+     * @param rootVersion    version of the project being built
+     * @param specVersion    targeted CycloneDX spec version, e.g. {@code 1.5}; when {@code null}, blank or
+     *                      unparsable the most conservative supported version ({@code 1.3}) is assumed
+     * @param parsedBoms     upstream and project BOMs; may be {@code null}
      * @param ownerRefs owner purls parallel to {@code parsedBoms}; may be {@code null} or shorter than
      *                  {@code parsedBoms} (missing entries count as {@code null})
+     * @param scanBoms       BOMs produced by scanners, never authoritative for {@code dependsOn}; may be
+     *                      {@code null}
+     * @param missingDeps    dependencies without an attached SBOM; may be {@code null}
+     * @param outputTimestamp fixed timestamp for reproducible output; {@code null} means the current time and a
+     *                      random serial number
+     * @param includeVulnerabilities whether to merge the {@code vulnerabilities} sections of the inputs (spec 1.4
+     *                      or newer only)
+     * @return an aggregated BOM whose metadata component is the project
      * @see #merge(String, String, String, String, List, List, List, Instant, boolean)
      */
     public static Bom merge(String rootGroupId,
@@ -408,7 +504,23 @@ public final class SbomMerger {
      * {@code groupId:artifactId} is not in the map, the root and missing-SBOM placeholders are left untouched.
      * A {@code null} or empty map produces exactly the output of the overload without it.</p>
      *
+     * @param rootGroupId    groupId of the project being built
+     * @param rootArtifactId artifactId of the project being built
+     * @param rootVersion    version of the project being built
+     * @param specVersion    targeted CycloneDX spec version, e.g. {@code 1.5}; when {@code null}, blank or
+     *                      unparsable the most conservative supported version ({@code 1.3}) is assumed
+     * @param parsedBoms     upstream and project BOMs; may be {@code null}
+     * @param ownerRefs      owner purls parallel to {@code parsedBoms}; may be {@code null} or shorter than
+     *                      {@code parsedBoms}
+     * @param scanBoms       BOMs produced by scanners, never authoritative for {@code dependsOn}; may be
+     *                      {@code null}
+     * @param missingDeps    dependencies without an attached SBOM; may be {@code null}
+     * @param outputTimestamp fixed timestamp for reproducible output; {@code null} means the current time and a
+     *                      random serial number
+     * @param includeVulnerabilities whether to merge the {@code vulnerabilities} sections of the inputs (spec 1.4
+     *                      or newer only)
      * @param resolvedVersions Maven's resolved versions by {@code groupId:artifactId}; may be {@code null}
+     * @return an aggregated BOM whose metadata component is the project
      * @see #merge(String, String, String, String, List, List, List, List, Instant, boolean)
      */
     public static Bom merge(String rootGroupId,
@@ -926,7 +1038,11 @@ public final class SbomMerger {
         }
     }
 
-    /** @return the plugin version when running from a packaged jar, otherwise {@code unknown}. */
+    /**
+     * Returns the plugin version when running from a packaged jar, otherwise {@code unknown}.
+     *
+     * @return the plugin version when running from a packaged jar, otherwise {@code unknown}.
+     */
     static String pluginVersion() {
         Package pluginPackage = SbomMerger.class.getPackage();
         String version = pluginPackage == null ? null : pluginPackage.getImplementationVersion();

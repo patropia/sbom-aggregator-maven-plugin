@@ -1,0 +1,68 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# Diffing SBOMs between versions
+
+The `diff-sboms` goal compares a baseline SBOM, for example the aggregated SBOM of your previous release, with the
+current aggregated SBOM. It reports added, removed, upgraded and downgraded components, and new and resolved
+vulnerabilities. This example corresponds to the `diff-test` and `diff-fail-test` integration tests.
+
+$h2 Configuration
+
+`aggregate-sboms` is bound to `package` here, so the aggregated SBOM exists before `diff-sboms` runs in `verify`:
+
+```xml
+<plugin>
+    <groupId>nl.patropia.maven.plugin</groupId>
+    <artifactId>sbom-aggregator-maven-plugin</artifactId>
+    <version>${project.version}</version>
+    <executions>
+        <execution>
+            <id>aggregate</id>
+            <phase>package</phase>
+            <goals>
+                <goal>aggregate-sboms</goal>
+            </goals>
+        </execution>
+        <execution>
+            <id>diff</id>
+            <goals>
+                <goal>diff-sboms</goal>
+            </goals>
+            <configuration>
+                <baseline>${d}{project.basedir}/sbom/previous-release-bom.json</baseline>
+                <!-- fail CI when the new SBOM introduces vulnerabilities -->
+                <failOnNewVulnerabilities>true</failOnNewVulnerabilities>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+$h2 Command line
+
+```shell
+mvn verify -DsbomAggregator.diff.baseline=old-bom.json -DsbomAggregator.diff.failOnNewVulnerabilities=true
+```
+
+$h2 Result
+
+* `target/sbom-diff.json`: deterministic, without timestamps, for tooling.
+* `target/sbom-diff.md`: readable Markdown, suitable for a pull-request comment.
+
+Choose the formats with `sbomAggregator.diff.reportFormats` (default `json,markdown`) and the directory with
+`sbomAggregator.diff.outputDirectory` (default `${d}{project.build.directory}`). Components are matched by their purl
+without version, falling back to `group:name`; the root component is ignored. Skip the goal with
+`-DsbomAggregator.diff.skip=true`.
+
+$h2 Important: custom output directory
+
+The current SBOM is read from `${d}{project.build.directory}/<outputName>.<outputExtension>`; `diff-sboms` shares
+`sbomAggregator.outputName` and `sbomAggregator.outputExtension` with `aggregate-sboms`.
+`diff-sboms` does **not** follow a custom `sbomAggregator.outputDirectory`. When you change the SBOM output
+directory, set `sbomAggregator.diff.current` explicitly:
+
+```shell
+mvn verify -DsbomAggregator.outputDirectory=target/sbom \
+    -DsbomAggregator.diff.current=target/sbom/aggregated-bom.json \
+    -DsbomAggregator.diff.baseline=old-bom.json
+```
