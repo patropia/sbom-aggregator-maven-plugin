@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.Comparator;
@@ -612,20 +613,21 @@ public final class SbomMerger {
             }
         }
 
-        // 4. wire the root to its direct dependencies only
+        // 4. wire the root to its direct dependencies only: the project's own children (when its SBOM is an
+        // input) plus every upstream metadata.component that no other input already reaches. An upstream SBOM
+        // whose main component is described as a dependency of another input stays below that parent instead
+        // of being wired to the root a second time, so the hierarchy is kept even without the project's SBOM.
         Set<String> rootChildren = new LinkedHashSet<>();
         if (sawOwnBom && !ownBomChildren.isEmpty()) {
             rootChildren.addAll(ownBomChildren);
-            graph.put(rootRef, rootChildren);
-            Set<String> reachedFromRoot = reachable(graph, rootRef);
-            for (String upstreamRoot : upstreamRoots) {
-                if (!reachedFromRoot.contains(upstreamRoot)) {
-                    rootChildren.add(upstreamRoot);
-                    reachedFromRoot.addAll(reachable(graph, upstreamRoot));
-                }
+        }
+        graph.put(rootRef, rootChildren);
+        Set<String> reachableRefs = reachable(graph, rootRef);
+        for (String upstreamRoot : topDownOrder(upstreamRoots, graph)) {
+            if (!reachableRefs.contains(upstreamRoot)) {
+                rootChildren.add(upstreamRoot);
+                reachableRefs.addAll(reachable(graph, upstreamRoot));
             }
-        } else {
-            rootChildren.addAll(upstreamRoots);
         }
         rootChildren.remove(rootRef);
 
@@ -1010,6 +1012,28 @@ public final class SbomMerger {
     }
 
     /**
+     * Orders upstream metadata components so that a component that another upstream component reaches comes
+     * after it: the topological order of the hierarchy the inputs describe. Components that neither reach nor
+     * are reached by another one keep their input order, and a cycle keeps its input order as well (the first
+     * member then becomes the entry point of the cycle).
+     */
+    private static List<String> topDownOrder(Collection<String> roots, Map<String, Set<String>> graph) {
+        List<String> ordered = new ArrayList<>(roots);
+        Map<String, Integer> reachCount = new HashMap<>();
+        for (String root : ordered) {
+            int count = 0;
+            for (String other : ordered) {
+                if (!other.equals(root) && reachable(graph, other).contains(root)) {
+                    count++;
+                }
+            }
+            reachCount.put(root, count);
+        }
+        ordered.sort(Comparator.comparingInt(root -> reachCount.getOrDefault(root, 0)));
+        return ordered;
+    }
+
+    /**
      * Links the candidates of one input that are unreachable from the root under {@code anchor}. Only
      * orphans without an incoming edge from another orphan get a direct link; pure cycles are broken by
      * linking their first member in insertion order. Linked components are flagged with
@@ -1255,12 +1279,12 @@ public final class SbomMerger {
                 existing = purlIndex.get(purlKey);
             }
             if (existing == null && gav != null) {
-                existing = gavIndex.get(gav);
+                existing = matchingGav(gav, purl);
             }
             if (existing == null && !isBlank(originalRef)) {
                 existing = purlIndex.get(Purls.matchKey(originalRef));
                 if (existing == null) {
-                    existing = gavIndex.get(originalRef);
+                    existing = matchingGav(originalRef, purl);
                 }
                 if (existing == null && rootRef.equals(originalRef)) {
                     existing = rootRef;
@@ -1340,7 +1364,7 @@ public final class SbomMerger {
 
             String existing = purlIndex.get(Purls.matchKey(purl));
             if (existing == null) {
-                existing = gavIndex.get(gav);
+                existing = matchingGav(gav, purl);
             }
             if (existing != null) {
                 // the dependency is described by another input, but its own SBOM is still missing
@@ -1388,9 +1412,10 @@ public final class SbomMerger {
             String g = parts[0];
             String a = parts[1];
             String v = parts[parts.length - 1];
-            String existing = purlIndex.get(Purls.matchKey(Purls.maven(g, a, v, null, null)));
+            String purl = Purls.maven(g, a, v, null, null);
+            String existing = purlIndex.get(Purls.matchKey(purl));
             if (existing == null) {
-                existing = gavIndex.get(g + ":" + a + ":" + v);
+                existing = matchingGav(g + ":" + a + ":" + v, purl);
             }
             return existing;
         }
@@ -1504,6 +1529,36 @@ public final class SbomMerger {
                 return null;
             }
             return service.getGroup() + ":" + service.getName() + ":" + service.getVersion();
+        }
+
+        /**
+         * Looks up a {@code group:name:version} key but only accepts a hit whose purl type matches the
+         * candidate's: the same coordinates in two ecosystems (a Maven and an npm artifact, say) are different
+         * components. A component without a purl has no type and stays compatible with every type.
+         *
+         * @param gav the {@code group:name:version} key to look up
+         * @param purl the purl of the candidate component ({@code null} or not a purl: any type matches)
+         * @return the final bom-ref of the matching component, or {@code null}
+         */
+        private String matchingGav(String gav, String purl) {
+            String ref = gavIndex.get(gav);
+            if (ref == null || !samePurlType(ref, purl)) {
+                return null;
+            }
+            return ref;
+        }
+
+        private boolean samePurlType(String ref, String purl) {
+            Component survivor = merged.get(ref);
+            if (survivor == null) {
+                survivor = rootRef.equals(ref) ? rootComponent : null;
+            }
+            if (survivor == null) {
+                return true;
+            }
+            String candidateType = Purls.type(purl);
+            String survivorType = Purls.type(survivor.getPurl());
+            return candidateType == null || survivorType == null || candidateType.equals(survivorType);
         }
 
         private void index(Component component, String ref) {

@@ -152,6 +152,18 @@ final class Purls {
     }
 
     /**
+     * Returns the type of a purl, that is the segment right after {@code pkg:}.
+     *
+     * @param purl the purl string
+     * @return the lower-case type (for example {@code maven} or {@code npm}), or {@code null} when the
+     *         value is blank or not a purl
+     */
+    static String type(String purl) {
+        Parsed parsed = parse(purl);
+        return parsed == null ? null : parsed.type;
+    }
+
+    /**
      * Returns the decoded namespace of a {@code pkg:maven} purl (the Maven groupId).
      *
      * @param purl the purl string
