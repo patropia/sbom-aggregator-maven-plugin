@@ -69,6 +69,41 @@ These properties are read by both `aggregate-sboms` and `diff-sboms`:
 The properties that only `diff-sboms` reads contain `.diff.`, for example
 `sbomAggregator.diff.baseline` and `sbomAggregator.diff.skip`.
 
+$h2 Relation to sbomasm merge strategies
+
+[Understanding sbomasm merge strategies](https://sbom-insights.dev/posts/understanding-sbomasm-merge-strategies/)
+describes the flat, hierarchical (`-m`) and assembly strategies of `sbomasm`. The plugin follows the
+**hierarchical** strategy for the dependency graph:
+
+- A new root component is built from the project's `groupId:artifactId:version` and becomes
+  `metadata.component` of the merged SBOM.
+- The primary component (`metadata.component`) of each input SBOM becomes a direct child of the root.
+- The original `dependencies` of each input are kept; each SBOM's `bom-ref`s are translated, not rewritten.
+- Components that no edge reaches are hung under their own SBOM's primary component, marked
+  `sbomAggregator:inferredDependency=true`.
+- SBOMs that describe the same primary component (for example a Linux and a Windows build) are merged into one
+  node whose children are the union of both inputs.
+- A dependency shared by several inputs is kept once and referenced by every parent that depends on it.
+
+Deliberate differences from `sbomasm -m`:
+
+1. **By default the hierarchy is expressed with `dependsOn`, not nested `components[]`.** All components are written
+   to the top-level `components` list: nesting would duplicate components that are shared through purl matching, and
+   `dependencies` is what tools traverse. Set `sbomAggregator.componentNesting=nested` to opt in to an
+   `sbomasm -m`-like layout: a component that only one input's primary component can reach is written in that
+   primary's `components[]`, while shared components stay at the top level. `dependencies` and the SPDX output are
+   identical in both modes. Only use `nested` when every consumer of the SBOM reads nested components.
+2. **Identity is the purl first.** `sbomasm` matches primary components by name and version; the plugin matches by
+   canonical purl, then `group:name:version`, then the original `bom-ref`. An npm `web@1.0` and a Maven
+   `com.example:web@1.0` therefore stay separate components.
+3. **No duplicate root links.** When the project's own SBOM is an input, the root takes over its children; another
+   primary component is linked under the root only when it is not already reachable from it.
+4. **Maven's graph is authoritative over scans.** For components a Maven SBOM describes, a scan's `dependsOn` is
+   ignored. For scan inputs this is closer to augment-style enrichment than to keeping every relationship as-is.
+5. **No merge-strategy switch.** The plugin always uses this hybrid of hierarchical merging and Maven-authoritative
+   enrichment; there is no flat or assembly merge mode. `componentNesting` only changes the layout of the
+   `components` list, not the merge.
+
 $h2 Getting help
 
 ```shell

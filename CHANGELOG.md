@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (https://patropia.github.io/sbom-aggregator-maven-plugin/) by the new `Docs` workflow for every release tag; manual
   runs republish an existing release tag only. The README links the site and javadoc.io.
 - CI builds the documentation site on JDK 17 and uploads it as an artifact, so broken site pages or Javadoc fail the PR.
+- README and usage page explain how the merge relates to the sbomasm hierarchical merge strategy and list the
+  deliberate differences; conformance tests reproduce the examples from the sbomasm merge-strategy article.
+- Opt-in `sbomAggregator.componentNesting=nested` for `aggregate-sboms`: components reachable from only one input's
+  primary component are written in that primary's nested `components[]` (like `sbomasm -m`), shared components stay
+  at the top level. The default `flat` output, the `dependencies` graph and the SPDX output are unchanged.
 
 ### Changed
 

@@ -106,6 +106,27 @@ class OutputSchemaValidationTest {
     }
 
     @Test
+    void nestedComponentLayoutPassesValidationForEverySupportedSpecVersion() throws Exception {
+        for (Version version : List.of(Version.VERSION_13, Version.VERSION_14, Version.VERSION_15,
+                Version.VERSION_16, Version.VERSION_17)) {
+            Bom bom = sampleBom();
+            Component primary = new Component();
+            primary.setType(Component.Type.APPLICATION);
+            primary.setName("svc");
+            primary.setVersion("1.0.0");
+            primary.setBomRef("pkg:maven/com.acme/svc@1.0.0");
+            primary.setPurl("pkg:maven/com.acme/svc@1.0.0");
+            primary.setComponents(new java.util.ArrayList<>(bom.getComponents()));
+            bom.setComponents(new java.util.ArrayList<>(List.of(primary)));
+            AggregateSbomMojo.validateBomContent(json(bom, version).getBytes(StandardCharsets.UTF_8),
+                    "json", version, version.name());
+            AggregateSbomMojo.validateBomContent(xml(bom, version).getBytes(StandardCharsets.UTF_8),
+                    "xml", version, version.name());
+            assertTrue(json(bom, version).contains("pkg:maven/com.acme/lib@2.0.0"));
+        }
+    }
+
+    @Test
     void invalidJsonDocumentIsRejectedWithSchemaMessage() {
         String content = "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.5\",\"notAProperty\":1}";
         MojoAssertions.assertThrowsWithMessage(() -> AggregateSbomMojo.validateBomContent(

@@ -1,0 +1,17 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": { "type": "application", "bom-ref": "service-b", "name": "service-b", "version": "1.0.0", "purl": "pkg:generic/service-b@1.0.0" }
+  },
+  "components": [
+    { "type": "library", "bom-ref": "own", "name": "pywin32", "version": "1.0", "purl": "pkg:pypi/pywin32@1.0" },
+    { "type": "library", "bom-ref": "shared", "name": "numpy", "version": "1.26.4", "purl": "pkg:pypi/numpy@1.26.4" }
+  ],
+  "dependencies": [
+    { "ref": "service-b", "dependsOn": ["own", "shared"] },
+    { "ref": "own", "dependsOn": [] },
+    { "ref": "shared", "dependsOn": [] }
+  ]
+}

@@ -259,6 +259,21 @@ public class AggregateSbomMojo extends AbstractMojo {
     @Parameter(property = "sbomAggregator.outputName", defaultValue = "aggregated-bom")
     private String outputName;
 
+    /**
+     * How the aggregated component list is laid out: {@code flat} (default) or {@code nested}.
+     * <p>
+     * {@code flat} writes every component into the top-level {@code components} list; the hierarchy is expressed
+     * only through {@code dependencies[].dependsOn}. {@code nested} additionally moves every component that only
+     * one primary component (the {@code metadata.component} of one input SBOM) can reach into that component's
+     * nested {@code components[]}, which is how sbomasm's hierarchical strategy ({@code -m}) lays out its output.
+     * Components reachable from several primary components are shared and stay at the top level, so every
+     * component is still described exactly once. The {@code dependencies} section is identical in both modes,
+     * and the default output is unchanged.
+     * </p>
+     */
+    @Parameter(property = "sbomAggregator.componentNesting", defaultValue = "flat")
+    private String componentNesting = SbomMerger.NESTING_FLAT;
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
@@ -412,6 +427,11 @@ public class AggregateSbomMojo extends AbstractMojo {
                 includeVulnerabilities,
                 collectResolvedVersions());
         warnVersionDivergence(mergedBom);
+        boolean nested = SbomMerger.NESTING_NESTED.equals(componentNesting);
+        if (nested) {
+            SbomMerger.nestComponents(mergedBom);
+            getLog().info("Component nesting: nested (components of a single primary are written as nested components)");
+        }
 
         // 4. Serialize and output merged BOM
         File outputFile = new File(outputDirectory, outputName + "." + outputExtension());
@@ -445,6 +465,10 @@ public class AggregateSbomMojo extends AbstractMojo {
 
         // 5. Optional SPDX 2.3 output for consumers that work with SPDX instead of CycloneDX
         if (generateSpdx) {
+            if (nested) {
+                // SPDX output is independent of the CycloneDX layout: convert the flat form
+                SbomMerger.unnestComponents(mergedBom);
+            }
             writeSpdxOutput(mergedBom);
         }
     }
@@ -515,7 +539,7 @@ public class AggregateSbomMojo extends AbstractMojo {
     void warnVersionDivergence(Bom bom) {
         List<String> diverged = new ArrayList<>();
         if (bom != null && bom.getComponents() != null) {
-            for (org.cyclonedx.model.Component component : bom.getComponents()) {
+            for (org.cyclonedx.model.Component component : SbomMerger.flattenComponents(bom.getComponents())) {
                 if (component.getProperties() == null) {
                     continue;
                 }
@@ -695,6 +719,15 @@ public class AggregateSbomMojo extends AbstractMojo {
                     + SPDX_FILE_TYPE + "' clashes with the SPDX artifact written by generateSpdx=true; "
                     + "choose a different outputClassifier or disable generateSpdx");
         }
+
+        // componentNesting has two modes; anything else is a configuration error rather than a silent fallback.
+        String nesting = componentNesting == null || componentNesting.trim().isEmpty()
+                ? SbomMerger.NESTING_FLAT : componentNesting.trim().toLowerCase(Locale.ROOT);
+        if (!SbomMerger.NESTING_FLAT.equals(nesting) && !SbomMerger.NESTING_NESTED.equals(nesting)) {
+            throw new MojoExecutionException("Invalid sbomAggregator.componentNesting '" + componentNesting
+                    + "': expected '" + SbomMerger.NESTING_FLAT + "' or '" + SbomMerger.NESTING_NESTED + "'");
+        }
+        componentNesting = nesting;
     }
 
     /**
@@ -957,6 +990,7 @@ public class AggregateSbomMojo extends AbstractMojo {
     void setSkip(boolean skip) { this.skip = skip; }
     void setOutputName(String outputName) { this.outputName = outputName; }
     void setGenerateSpdx(boolean generateSpdx) { this.generateSpdx = generateSpdx; }
+    void setComponentNesting(String componentNesting) { this.componentNesting = componentNesting; }
 
     void setProjectHelper(MavenProjectHelper projectHelper) { this.projectHelper = projectHelper; }
 
