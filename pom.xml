@@ -56,7 +56,7 @@
         <cyclonedx.version>13.5.0</cyclonedx.version>
         <!-- Jackson version used by cyclonedx-core-java's jackson-bom; declared directly because the plugin
              writes JSON itself (diff reports and the SPDX conversion). -->
-        <jackson.version>2.22.4</jackson.version>
+        <jackson.version>2.23.0</jackson.version>
         <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
