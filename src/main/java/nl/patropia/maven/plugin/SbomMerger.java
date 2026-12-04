@@ -192,6 +192,16 @@ public final class SbomMerger {
     /** Lowest supported CycloneDX 1.x minor version. */
     private static final int MIN_SPEC_MINOR = 3;
 
+    /** Value of the {@code componentNesting} option that keeps every component in the top-level list (default). */
+    public static final String NESTING_FLAT = "flat";
+
+    /**
+     * Value of the {@code componentNesting} option that nests the components only one primary component can
+     * reach inside that primary's {@code components[]}, as sbomasm's hierarchical strategy does. Shared
+     * components stay at the top level.
+     */
+    public static final String NESTING_NESTED = "nested";
+
     private SbomMerger() {
         // utility class
     }
@@ -1058,6 +1068,153 @@ public final class SbomMerger {
         root.setPurl(purl);
         root.setBomRef(purl);
         return root;
+    }
+
+    /**
+     * Returns every component of the tree as a flat list without modifying it: nested components are
+     * read, never detached, so a nested BOM keeps its layout.
+     *
+     * @param components the components to flatten; may be {@code null}
+     * @return every component of the tree, parents before their children; never {@code null}
+     */
+    static List<Component> flattenComponents(List<Component> components) {
+        List<Component> flat = new ArrayList<>();
+        if (components != null) {
+            for (Component component : components) {
+                collect(component, flat);
+            }
+        }
+        return flat;
+    }
+
+    private static void collect(Component component, List<Component> flat) {
+        if (component == null) {
+            return;
+        }
+        flat.add(component);
+        if (component.getComponents() != null) {
+            for (Component child : component.getComponents()) {
+                collect(child, flat);
+            }
+        }
+    }
+
+    /**
+     * Reverts {@link #nestComponents(Bom)}: moves every nested component back to the top-level
+     * {@code components} list and clears the nested lists. The dependency graph is not touched.
+     *
+     * @param bom the BOM to flatten in place; may be {@code null}
+     * @return the same BOM instance
+     */
+    public static Bom unnestComponents(Bom bom) {
+        if (bom == null || bom.getComponents() == null) {
+            return bom;
+        }
+        List<Component> flat = new ArrayList<>();
+        for (Component component : bom.getComponents()) {
+            if (component != null) {
+                flat.addAll(flatten(component));
+            }
+        }
+        bom.setComponents(flat);
+        return bom;
+    }
+
+    /**
+     * Rearranges the flat component list of an aggregated BOM into the nested form of the hierarchical merge
+     * strategy: every component that only one primary component (a direct dependency of the root) can reach is
+     * moved into that primary's {@code components[]}. Components reachable from more than one primary, the
+     * primaries themselves and components without a reachable owner stay in the top-level list. The
+     * {@code dependencies} section is not touched, so the graph is identical before and after nesting and tools
+     * that read only {@code dependsOn} see the same hierarchy.
+     *
+     * <p>Nesting is one level deep: owned components are placed directly in their primary's {@code components}
+     * list and keep their own nested {@code components} unchanged (which is {@code null} after a merge), so every
+     * component is still described exactly once. The method is idempotent: running it on an already nested BOM changes
+     * nothing.</p>
+     *
+     * @param bom the aggregated BOM to nest; may be {@code null}
+     * @return the same BOM instance, for chaining
+     */
+    public static Bom nestComponents(Bom bom) {
+        if (bom == null || bom.getComponents() == null || bom.getComponents().isEmpty()) {
+            return bom;
+        }
+        Map<String, Set<String>> graph = new HashMap<>();
+        if (bom.getDependencies() != null) {
+            for (Dependency dependency : bom.getDependencies()) {
+                if (dependency == null || isBlank(dependency.getRef())) {
+                    continue;
+                }
+                Set<String> children = new LinkedHashSet<>();
+                if (dependency.getDependencies() != null) {
+                    for (Dependency child : dependency.getDependencies()) {
+                        if (child != null && !isBlank(child.getRef())) {
+                            children.add(child.getRef());
+                        }
+                    }
+                }
+                graph.put(dependency.getRef(), children);
+            }
+        }
+        String rootRef = bom.getMetadata() == null || bom.getMetadata().getComponent() == null
+                ? null : bom.getMetadata().getComponent().getBomRef();
+
+        // primaries: the components the root depends on directly (one per input SBOM)
+        Set<String> present = new LinkedHashSet<>();
+        for (Component component : bom.getComponents()) {
+            if (component != null && !isBlank(component.getBomRef())) {
+                present.add(component.getBomRef());
+            }
+        }
+        Set<String> primaryRefs = new LinkedHashSet<>();
+        if (rootRef != null) {
+            for (String ref : graph.getOrDefault(rootRef, Collections.emptySet())) {
+                if (present.contains(ref) && !ref.equals(rootRef)) {
+                    primaryRefs.add(ref);
+                }
+            }
+        }
+        if (primaryRefs.isEmpty()) {
+            return bom;
+        }
+
+        // owner: the only primary that can reach a component; more than one owner means it is shared
+        Map<String, String> owner = new HashMap<>();
+        Set<String> shared = new HashSet<>();
+        for (String primaryRef : primaryRefs) {
+            Set<String> reached = reachable(graph, primaryRef);
+            reached.remove(primaryRef);
+            for (String ref : reached) {
+                if (primaryRefs.contains(ref) || ref.equals(rootRef) || !present.contains(ref)) {
+                    continue;
+                }
+                String existing = owner.putIfAbsent(ref, primaryRef);
+                if (existing != null && !existing.equals(primaryRef)) {
+                    shared.add(ref);
+                }
+            }
+        }
+
+        List<Component> topLevel = new ArrayList<>();
+        Map<String, List<Component>> nested = new LinkedHashMap<>();
+        for (Component component : bom.getComponents()) {
+            String ref = component == null ? null : component.getBomRef();
+            String parent = ref == null || shared.contains(ref) ? null : owner.get(ref);
+            if (parent == null) {
+                topLevel.add(component);
+            } else {
+                nested.computeIfAbsent(parent, key -> new ArrayList<>()).add(component);
+            }
+        }
+        for (Component component : topLevel) {
+            List<Component> children = component == null ? null : nested.get(component.getBomRef());
+            if (children != null) {
+                component.setComponents(new ArrayList<>(children));
+            }
+        }
+        bom.setComponents(topLevel);
+        return bom;
     }
 
     /**

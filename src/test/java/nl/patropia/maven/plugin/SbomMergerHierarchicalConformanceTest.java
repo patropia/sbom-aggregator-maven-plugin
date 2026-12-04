@@ -222,4 +222,92 @@ class SbomMergerHierarchicalConformanceTest {
         }
         assertNoDanglingReferences(merged);
     }
+
+    /**
+     * Article example 1 ("ecommerce-platform"): four microservice SBOMs, each with its own libraries,
+     * become four direct children of the new root and keep only their own dependencies below them.
+     */
+    @Test
+    void ecommercePlatformFourServices(@TempDir Path tempDir) throws Exception {
+        String[][] services = {
+                {"user-service", "spring-security"},
+                {"payment-service", "stripe-java"},
+                {"inventory-service", "hibernate-core"},
+                {"notification-service", "javax-mail"}};
+        List<Bom> inputs = new java.util.ArrayList<>();
+        for (String[] svc : services) {
+            inputs.add(parseBom(tempDir, svc[0] + ".json", bom(
+                    comp(svc[0], "com.shop", svc[0], "1.0", "pkg:maven/com.shop/" + svc[0] + "@1.0"),
+                    Arrays.asList(comp("lib", "com.shop.libs", svc[1], "2.0",
+                            "pkg:maven/com.shop.libs/" + svc[1] + "@2.0")),
+                    Arrays.asList(dep(svc[0], "lib"), dep("lib")))));
+        }
+
+        Bom merged = merge(inputs);
+
+        Set<String> expectedRootChildren = new HashSet<>();
+        for (String[] svc : services) {
+            Component service = single(merged, svc[0]);
+            Component lib = single(merged, svc[1]);
+            expectedRootChildren.add(service.getBomRef());
+            assertEquals(refs(lib), childrenOf(merged, service.getBomRef()),
+                    svc[0] + " keeps only its own libraries");
+            assertEquals(refs(service), GraphAssertions.parents(merged, lib.getBomRef()),
+                    svc[1] + " stays under its own primary");
+        }
+        assertEquals(expectedRootChildren, childrenOf(merged, ROOT_PURL),
+                "each input primary is a direct child of the new root");
+        assertEquals(8, merged.getComponents().size(), "4 primaries + 4 libraries, nothing duplicated");
+        assertNoDanglingReferences(merged);
+    }
+
+    /**
+     * Article example 2: {@code cs.template} built for Linux and Windows (same primary) merges into one
+     * node carrying the Windows-only {@code pywin32}; a JavaScript primary stays separate; {@code cs.foo}
+     * and {@code cs.template} share a single, globally deduplicated {@code numpy} node.
+     */
+    @Test
+    void platformBuildsWithJsAndSecondService(@TempDir Path tempDir) throws Exception {
+        String templatePurl = "pkg:pypi/cs.template@1.0.0";
+        String numpy = comp("numpy", null, "numpy", "1.26.0", "pkg:pypi/numpy@1.26.0");
+        Bom linux = parseBom(tempDir, "template-linux.json", bom(
+                comp("tpl", null, "cs.template", "1.0.0", templatePurl),
+                Arrays.asList(numpy, comp("requests", null, "requests", "2.31.0", "pkg:pypi/requests@2.31.0")),
+                Arrays.asList(dep("tpl", "numpy", "requests"), dep("numpy"), dep("requests"))));
+        Bom windows = parseBom(tempDir, "template-win32.json", bom(
+                comp("tpl", null, "cs.template", "1.0.0", templatePurl),
+                Arrays.asList(numpy, comp("requests", null, "requests", "2.31.0", "pkg:pypi/requests@2.31.0"),
+                        comp("pywin32", null, "pywin32", "306", "pkg:pypi/pywin32@306")),
+                Arrays.asList(dep("tpl", "numpy", "requests", "pywin32"), dep("numpy"), dep("requests"),
+                        dep("pywin32"))));
+        Bom js = parseBom(tempDir, "web-ui.json", bom(
+                comp("ui", null, "cs.web-ui", "1.0.0", "pkg:npm/cs.web-ui@1.0.0"),
+                Arrays.asList(comp("react", null, "react", "18.2.0", "pkg:npm/react@18.2.0")),
+                Arrays.asList(dep("ui", "react"), dep("react"))));
+        Bom foo = parseBom(tempDir, "foo.json", bom(
+                comp("foo", null, "cs.foo", "2.0.0", "pkg:pypi/cs.foo@2.0.0"),
+                Arrays.asList(numpy),
+                Arrays.asList(dep("foo", "numpy"), dep("numpy"))));
+
+        Bom merged = merge(Arrays.asList(linux, windows, js, foo));
+
+        Component template = single(merged, "cs.template");
+        Component webUi = single(merged, "cs.web-ui");
+        Component csFoo = single(merged, "cs.foo");
+        Component numpyC = single(merged, "numpy");
+        Component requests = single(merged, "requests");
+        Component pywin32 = single(merged, "pywin32");
+        Component react = single(merged, "react");
+
+        assertEquals(refs(numpyC, requests, pywin32), childrenOf(merged, template.getBomRef()),
+                "linux + win32 builds of cs.template merge into one node incl. the Windows-only dependency");
+        assertEquals(refs(react), childrenOf(merged, webUi.getBomRef()), "the JS primary keeps its own graph");
+        assertEquals(refs(numpyC), childrenOf(merged, csFoo.getBomRef()));
+        assertEquals(refs(template, csFoo), GraphAssertions.parents(merged, numpyC.getBomRef()),
+                "numpy is one shared node referenced from both Python primaries");
+        assertEquals(refs(template, webUi, csFoo), childrenOf(merged, ROOT_PURL),
+                "three distinct primaries below the root");
+        assertEquals(7, merged.getComponents().size(), "no duplicated components");
+        assertNoDanglingReferences(merged);
+    }
 }
