@@ -69,6 +69,7 @@ class ParameterPropertyNamingTest {
             "scanSboms",
             "outputDirectory",
             "outputName",
+            "componentNesting",
             "outputClassifier",
             "outputExtension",
             "specVersion",

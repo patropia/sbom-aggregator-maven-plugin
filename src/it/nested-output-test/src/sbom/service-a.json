@@ -1,0 +1,17 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": { "type": "application", "bom-ref": "service-a", "name": "service-a", "version": "1.0.0", "purl": "pkg:generic/service-a@1.0.0" }
+  },
+  "components": [
+    { "type": "library", "bom-ref": "own", "name": "requests", "version": "1.0", "purl": "pkg:pypi/requests@1.0" },
+    { "type": "library", "bom-ref": "shared", "name": "numpy", "version": "1.26.4", "purl": "pkg:pypi/numpy@1.26.4" }
+  ],
+  "dependencies": [
+    { "ref": "service-a", "dependsOn": ["own", "shared"] },
+    { "ref": "own", "dependsOn": [] },
+    { "ref": "shared", "dependsOn": [] }
+  ]
+}
