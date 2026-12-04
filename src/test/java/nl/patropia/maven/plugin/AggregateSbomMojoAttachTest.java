@@ -469,6 +469,93 @@ class AggregateSbomMojoAttachTest {
         assertTrue(error.getMessage().contains("exceeds maxSbomSize"), error.getMessage());
     }
 
+    // ------------------------------------------------------- componentNesting
+
+    private static List<File> scanInputs(Path dir) throws Exception {
+        Path source = Path.of("src/it/nested-output-test/src/sbom");
+        List<File> files = new ArrayList<>();
+        for (String name : List.of("service-a.json", "service-b.json")) {
+            Path target = dir.resolve(name);
+            Files.copy(source.resolve(name), target);
+            files.add(target.toFile());
+        }
+        return files;
+    }
+
+    @Test
+    void rejectsUnknownComponentNesting(@TempDir Path tempDir) throws Exception {
+        AggregateSbomMojo mojo = newMojo(tempDir, new RecordingProjectHelper());
+        mojo.setComponentNesting("bogus");
+
+        MojoExecutionException error = assertThrows(MojoExecutionException.class, mojo::execute);
+        assertTrue(error.getMessage().contains("Invalid sbomAggregator.componentNesting"), error.getMessage());
+        assertFalse(Files.exists(tempDir.resolve("aggregated-bom.json")),
+                "an invalid configuration must fail before anything is written");
+    }
+
+    @Test
+    void normalisesComponentNestingCaseAndWhitespace(@TempDir Path tempDir) throws Exception {
+        for (String value : List.of(" NESTED ", "Nested", "nested")) {
+            AggregateSbomMojo mojo = newMojo(tempDir, new RecordingProjectHelper());
+            mojo.setComponentNesting(value);
+            mojo.validateConfiguration();
+            assertEquals("nested", field(mojo, "componentNesting"), "value '" + value + "'");
+        }
+        AggregateSbomMojo blank = newMojo(tempDir, new RecordingProjectHelper());
+        blank.setComponentNesting("  ");
+        blank.validateConfiguration();
+        assertEquals("flat", field(blank, "componentNesting"));
+    }
+
+    @Test
+    void defaultOutputIsByteIdenticalToExplicitFlat(@TempDir Path tempDir) throws Exception {
+        Path a = Files.createDirectories(tempDir.resolve("default"));
+        Path b = Files.createDirectories(tempDir.resolve("flat"));
+        for (Path dir : List.of(a, b)) {
+            AggregateSbomMojo mojo = newMojo(dir, new RecordingProjectHelper());
+            mojo.setScanSboms(scanInputs(dir));
+            mojo.setOutputTimestamp("2024-01-01T00:00:00Z");
+            if (dir.equals(b)) {
+                mojo.setComponentNesting("flat");
+            }
+            mojo.execute();
+        }
+        byte[] first = Files.readAllBytes(a.resolve("aggregated-bom.json"));
+        byte[] second = Files.readAllBytes(b.resolve("aggregated-bom.json"));
+        JsonNode doc = new ObjectMapper().readTree(first);
+        assertTrue(doc.path("components").size() >= 4,
+                "scan inputs must be merged so the comparison is meaningful: " + doc.path("components"));
+        assertArrayEquals(first, second, "default output must be byte-identical to componentNesting=flat");
+    }
+
+    @Test
+    void nestedOutputOnDiskKeepsNesting(@TempDir Path tempDir) throws Exception {
+        AggregateSbomMojo mojo = newMojo(tempDir, new RecordingProjectHelper());
+        mojo.setScanSboms(scanInputs(tempDir));
+        mojo.setComponentNesting("nested");
+
+        mojo.execute();
+
+        JsonNode components = new ObjectMapper().readTree(tempDir.resolve("aggregated-bom.json").toFile())
+                .path("components");
+        boolean anyNested = false;
+        int numpyCount = 0;
+        for (JsonNode top : components) {
+            if (top.path("components").size() > 0) {
+                anyNested = true;
+            }
+            if ("numpy".equals(top.path("name").asText())) {
+                numpyCount++;
+            }
+            for (JsonNode child : top.path("components")) {
+                assertFalse("numpy".equals(child.path("name").asText()),
+                        "the shared component must stay at the top level");
+            }
+        }
+        assertTrue(anyNested, "nested mode must write at least one nested components array: " + components);
+        assertEquals(1, numpyCount, "the shared component must appear exactly once at the top level");
+    }
+
     // --------------------------------------------------------------- helpers
 
     private static Object field(Object target, String name) throws Exception {

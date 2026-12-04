@@ -86,6 +86,7 @@ Add the plugin to your project's `pom.xml` under the desired build lifecycle pha
 | `outputClassifier` | `sbomAggregator.outputClassifier` | `String` | `cyclonedx` | Classifier for the output aggregated SBOM artifact. |
 | `outputExtension` | `sbomAggregator.outputExtension` | `String` | `json` | File format/extension for the output aggregated SBOM (`json` or `xml`). |
 | `outputName` | `sbomAggregator.outputName` | `String` | `aggregated-bom` | Base filename for the aggregated SBOM output (without extension). |
+| `componentNesting` | `sbomAggregator.componentNesting` | `String` | `flat` | Layout of the CycloneDX `components` list: `flat` (all components at top level) or `nested` (components reachable from only one input's primary component are written in that primary's `components[]`, like `sbomasm -m`; shared components stay top level). `dependencies` and the SPDX output are the same in both modes. |
 | `attach` | `sbomAggregator.attach` | `boolean` | `true` | Whether to attach the aggregated SBOM as a project artifact. |
 | `generateSpdx` | `sbomAggregator.generateSpdx` | `boolean` | `false` | Also write the aggregated SBOM as SPDX 2.3 JSON (`<outputName>.spdx.json`); attached with classifier `spdx` (type `json`) when `attach=true`. Vulnerabilities, services and compositions are not represented in SPDX. |
 | `skip` | `sbomAggregator.skip` | `boolean` | `false` | Skip execution of the plugin. |
@@ -303,6 +304,47 @@ How the merged SBOM maps onto CycloneDX and SPDX:
 - **SPDX 2.3 mapping.** `SPDXRef-DOCUMENT DESCRIBES` the root; nested components and inferred links become
   `CONTAINS`; all other `dependencies` become `DEPENDS_ON`. CycloneDX `compositions` have no SPDX counterpart and
   are dropped.
+
+#### Relation to sbomasm merge strategies
+
+[Understanding sbomasm merge strategies](https://sbom-insights.dev/posts/understanding-sbomasm-merge-strategies/)
+describes the flat, hierarchical (`-m`) and assembly strategies of `sbomasm`. The plugin follows the
+**hierarchical** strategy for the dependency graph:
+
+- A new root component is built from the project's `groupId:artifactId:version` and becomes
+  `metadata.component` of the merged SBOM.
+- The primary component (`metadata.component`) of each input SBOM becomes a direct child of the root.
+- The original `dependencies` of each input are kept; each SBOM's `bom-ref`s are translated, not rewritten.
+- Components that no edge reaches are hung under their own SBOM's primary component (marked
+  `sbomAggregator:inferredDependency=true`, see *Hierarchy for unlinked components* above).
+- SBOMs that describe the same primary component (for example a Linux and a Windows build) are merged into one
+  node whose children are the union of both inputs.
+- A dependency shared by several inputs is kept once and referenced by every parent that depends on it.
+
+Deliberate differences from `sbomasm -m`:
+
+1. **By default the hierarchy is expressed with `dependsOn`, not nested `components[]`.** All components are written
+   to the top-level `components` list; see *Containment vs. dependency* above for the reason. Set
+   `sbomAggregator.componentNesting=nested` to opt in to an `sbomasm -m`-like layout: a component that only one input's
+   primary component can reach is written in that primary's `components[]`, while components shared by several
+   inputs stay at the top level (so each component is still described once). `dependencies` is identical in both
+   modes. Only use `nested` when every consumer of the SBOM reads nested components.
+2. **Identity is the purl first.** `sbomasm` matches primary components by name and version; the plugin matches by
+   canonical purl, then `group:name:version`, then the original `bom-ref`. An npm `web@1.0` and a Maven
+   `com.example:web@1.0` therefore stay separate components.
+3. **No duplicate root links.** When the project's own SBOM is an input, the root takes over its children; another
+   primary component is linked under the root only when it is not already reachable from it (for example through
+   its Maven parent).
+4. **Maven's graph is authoritative over scans.** For components a Maven SBOM describes, a scan's `dependsOn` is
+   ignored (see *Who decides `dependsOn`* above). For scan inputs this is closer to the augment-style enrichment
+   than to keeping every relationship as-is.
+5. **No merge-strategy switch.** The plugin always uses this hybrid of hierarchical merging and Maven-authoritative
+   enrichment; there is no flat or assembly merge mode. `componentNesting` only changes the layout of the
+   `components` list, not the merge.
+
+`SbomMergerHierarchicalConformanceTest` reproduces the article's examples (four e-commerce services; Linux and
+Windows builds of one service merged together with a JavaScript UI and a second service sharing `numpy`) and checks
+the resulting graph.
 
 ### Customizing Output Format
 
