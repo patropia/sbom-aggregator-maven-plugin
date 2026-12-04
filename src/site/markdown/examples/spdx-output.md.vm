@@ -1,0 +1,41 @@
+#set( $d = '$' )
+#set( $h2 = '##' )
+# SPDX output
+
+Some consumers require SPDX instead of CycloneDX. With `generateSpdx` the plugin also writes the aggregated SBOM
+as SPDX 2.3 JSON. This example corresponds to the `spdx-output-test` integration test.
+
+$h2 Configuration
+
+```xml
+<plugin>
+    <groupId>nl.patropia.maven.plugin</groupId>
+    <artifactId>sbom-aggregator-maven-plugin</artifactId>
+    <version>${project.version}</version>
+    <executions>
+        <execution>
+            <phase>verify</phase>
+            <goals>
+                <goal>aggregate-sboms</goal>
+            </goals>
+            <configuration>
+                <generateSpdx>true</generateSpdx>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
+$h2 Command line
+
+```shell
+mvn verify -DsbomAggregator.generateSpdx=true
+```
+
+$h2 Result
+
+Next to `target/aggregated-bom.json` the plugin writes `target/aggregated-bom.spdx.json`. When
+`sbomAggregator.attach` is `true` (the default), the SPDX file is attached with the classifier `spdx`.
+
+The combination `outputClassifier=spdx` with `outputExtension=json` would clash with the SPDX artifact and is
+rejected when both `generateSpdx` and `attach` are enabled.

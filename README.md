@@ -4,6 +4,8 @@
 [![CodeQL](https://github.com/patropia/sbom-aggregator-maven-plugin/actions/workflows/codeql.yml/badge.svg)](https://github.com/patropia/sbom-aggregator-maven-plugin/actions/workflows/codeql.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/nl.patropia.maven.plugin/sbom-aggregator-maven-plugin.svg?label=Maven%20Central)](https://search.maven.org/search?q=g:%22nl.patropia.maven.plugin%22%20AND%20a:%22sbom-aggregator-maven-plugin%22)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0.txt)
+[![Javadoc](https://javadoc.io/badge2/nl.patropia.maven.plugin/sbom-aggregator-maven-plugin/javadoc.svg)](https://javadoc.io/doc/nl.patropia.maven.plugin/sbom-aggregator-maven-plugin)
+[![Docs](https://github.com/patropia/sbom-aggregator-maven-plugin/actions/workflows/docs.yml/badge.svg)](https://patropia.github.io/sbom-aggregator-maven-plugin/)
 
 A Maven plugin designed for Software Composition Analysis (SCA) in large multi-repository software projects. It aggregates CycloneDX Software Bill of Materials (SBOMs) from dependent projects in-memory, maintains hierarchical traceability, and provides visibility into dependencies that fail to supply an SBOM.
 
@@ -18,10 +20,24 @@ A Maven plugin designed for Software Composition Analysis (SCA) in large multi-r
 
 ---
 
+## Documentation
+
+The full documentation of the latest release is published at
+**https://patropia.github.io/sbom-aggregator-maven-plugin/**:
+
+* [Goals reference](https://patropia.github.io/sbom-aggregator-maven-plugin/plugin-info.html) – every goal with all parameters, defaults and user properties
+* [Usage](https://patropia.github.io/sbom-aggregator-maven-plugin/usage.html) – getting started
+* [Examples](https://patropia.github.io/sbom-aggregator-maven-plugin/examples/basic-aggregation.html) – basic aggregation, multi-module builds, transitive resolution and filtering, scanner SBOM merging, SPDX output, diffing versions, CI fail policies and reproducible builds
+* [API documentation (Javadoc)](https://patropia.github.io/sbom-aggregator-maven-plugin/apidocs/index.html) – also available on [javadoc.io](https://javadoc.io/doc/nl.patropia.maven.plugin/sbom-aggregator-maven-plugin)
+
+The site is generated from `src/site` with `mvn site` and published for every release tag.
+
+---
+
 ## Prerequisites
 
 * **Java:** 11 or higher
-* **Maven:** 3.9.x or higher
+* **Maven:** 3.9.x recommended (minimum 3.6.3)
 
 ---
 
@@ -395,6 +411,12 @@ To install the plugin locally for testing in other projects:
 
 ```bash
 mvn clean install
+```
+
+To build the documentation site (goal reference, examples and API docs) into `target/site`:
+
+```bash
+mvn site
 ```
 
 ---

@@ -127,7 +127,9 @@ chore: update dependencies to latest versions
 
 - Update README.md for user-facing changes
 - Update CHANGELOG.md following [Keep a Changelog](https://keepachangelog.com/) format
-- Add Javadoc for new public methods and classes
+- Add Javadoc for new public methods and classes (the build fails on missing or incomplete Javadoc)
+- Before opening a PR, run `mvn package` (ideally on JDK 21, whose Javadoc check is the strictest) and `mvn site`;
+  update the example pages under `src/site/markdown/examples` for user-facing changes
 - Update integration test documentation if needed
 
 ## Project Structure

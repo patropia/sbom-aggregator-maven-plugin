@@ -160,6 +160,39 @@ class ReleaseHygieneTest {
     }
 
     @Test
+    void docsWorkflowPublishesTheSiteToGitHubPages() throws IOException {
+        String docs = read(".github/workflows/docs.yml");
+        String ci = read(".github/workflows/ci.yml");
+        String readme = read("README.md");
+        assertAll(
+                () -> assertTrue(docs.contains("- 'v*.*.*'"), "docs.yml must publish on release tags v*.*.*"),
+                () -> assertTrue(docs.contains("workflow_dispatch:"), "docs.yml must allow manual republishing"),
+                () -> assertTrue(docs.contains("^v[0-9]+\\.[0-9]+\\.[0-9]+$"),
+                        "docs.yml must only publish release tags (vX.Y.Z), never a branch snapshot"),
+                () -> assertTrue(docs.contains("ref: refs/tags/${{ steps.tag.outputs.tag }}"),
+                        "docs.yml must check out the validated release tag"),
+                () -> assertTrue(docs.contains("INPUT_TAG: ${{ inputs.tag }}")
+                                && countOccurrences(docs, "${{ inputs.") == 1,
+                        "docs.yml must read the tag input only through env (never ${{ }} inside run:)"),
+                () -> assertTrue(docs.contains("cancel-in-progress: false"),
+                        "docs.yml must not cancel a running Pages deployment"),
+                () -> assertTrue(docs.contains("pages: write") && docs.contains("id-token: write"),
+                        "docs.yml deploy job needs pages: write and id-token: write"),
+                () -> assertTrue(docs.contains("actions/upload-pages-artifact")
+                                && docs.contains("actions/deploy-pages")
+                                && docs.contains("actions/configure-pages"),
+                        "docs.yml must use the official GitHub Pages actions"),
+                () -> assertTrue(docs.contains("test -f target/site/apidocs/index.html"),
+                        "docs.yml must refuse to publish a site without API documentation"),
+                () -> assertTrue(ci.contains("site") && ci.contains("test -f target/site/apidocs/index.html"),
+                        "ci.yml must build the documentation site and check the API docs"),
+                () -> assertTrue(readme.contains("https://patropia.github.io/sbom-aggregator-maven-plugin/"),
+                        "README.md must link the published documentation site"),
+                () -> assertTrue(readme.contains("https://javadoc.io/doc/nl.patropia.maven.plugin/sbom-aggregator-maven-plugin"),
+                        "README.md must link the API docs on javadoc.io"));
+    }
+
+    @Test
     void ciWorkflowRunsTheBuildOnJava11And17And21() throws IOException {
         String ci = read(".github/workflows/ci.yml");
         assertAll(

@@ -253,12 +253,72 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <doclint>none</doclint>
-                    <quiet>true</quiet>
+                    <!-- Fail the build on any Javadoc problem, including a public/protected member without a
+                         comment or a missing @param/@return, so the published API docs stay complete.
+                         The generated HelpMojo package has no user value and is left out. -->
+                    <doclint>all</doclint>
+                    <excludePackageNames>nl.patropia.maven.plugin.sbom_aggregator_maven_plugin</excludePackageNames>
+                    <failOnWarnings>true</failOnWarnings>
+                    <quiet>false</quiet>
                 </configuration>
+            </plugin>
+
+            <!-- Maven Site Plugin: builds the documentation site (mvn site), published to GitHub Pages -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-site-plugin</artifactId>
+                <version>3.21.0</version>
             </plugin>
         </plugins>
     </build>
+
+    <!-- Reports for the documentation site (mvn site); not part of the regular build. -->
+    <reporting>
+        <plugins>
+            <!-- Goal and parameter reference pages (plugin-info.html, <goal>-mojo.html) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-plugin-report-plugin</artifactId>
+                <version>${maven-plugin-tools.version}</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-project-info-reports-plugin</artifactId>
+                <version>3.9.0</version>
+                <reportSets>
+                    <reportSet>
+                        <reports>
+                            <report>summary</report>
+                            <report>dependencies</report>
+                            <report>scm</report>
+                            <report>issue-management</report>
+                            <report>licenses</report>
+                        </reports>
+                    </reportSet>
+                </reportSets>
+            </plugin>
+            <!-- Full API documentation (apidocs/) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <version>3.12.0</version>
+                <reportSets>
+                    <reportSet>
+                        <reports>
+                            <report>javadoc</report>
+                        </reports>
+                    </reportSet>
+                </reportSets>
+                <configuration>
+                    <!-- Same rules as the build plugin so the published API docs cannot regress. -->
+                    <doclint>all</doclint>
+                    <excludePackageNames>nl.patropia.maven.plugin.sbom_aggregator_maven_plugin</excludePackageNames>
+                    <quiet>false</quiet>
+                    <show>protected</show>
+                </configuration>
+            </plugin>
+        </plugins>
+    </reporting>
 
     <profiles>
         <!-- Profile for running integration tests -->
